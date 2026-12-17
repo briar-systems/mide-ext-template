@@ -111,10 +111,10 @@ Its account is the one its git repository's origin names, so a clone of `https:/
 
 - A row is a `text`, or `parts`, each a text in a `tone`: the row tones, `lane1` to `lane8` for a graph's lanes, or `ref`, `head`, `tag` and `remote`, drawn as filled labels.
 - `columns: [view.column{name, width, align}]` set a view's rows of `cells` in columns under a header, each cell a text or parts, cut short with `…`. A width is a number of cells or `"fill"`. Call `view.add` again to change them.
-- A view of many rows gives `count` and `fill(from, n)` in place of `view.rows`. The editor asks for the rows on screen alone, from 1, and keeps them until `view.changed(name)` or `view.count(name, n)`. `view.select_at(name, index)` goes to a row and scrolls it into view.
+- A view of many rows gives `count` and `fill(from, n)` in place of `view.rows`. The editor asks for the rows on screen alone, from 1, and keeps them until `view.changed(name)` or `view.count(name, n)`. `view.select_at(name, index, stop)` goes to a row, and to a stop of it, and scrolls it into view.
 - `moved(id, stop)` is told where the cursor rests. With `cursor: "part"` it rests on the parts that are `stop: true`, counted from 1 across the row in the order it is drawn, through the columns and the parts of each cell.
 - A heading with an id folds the rows under it, and `folded: true` starts it folded.
-- `side: "main"` opens it as a tab where documents open. `view.detail(name, rows, buttons)` fills the area beside its rows, which `Tab` takes the keyboard to, with `detail_pick` and `detail_moved`. Call it again from `moved` for the row the cursor is on. A button runs a command, naming the key it is on, or presses a key in the view, and `off` greys it with the reason.
+- `side: "main"` opens it as a tab where documents open. `view.detail(name, rows, buttons, columns)` fills the area beside its rows, with columns of its own, which `Tab` takes the keyboard to, with `detail_pick` and `detail_moved`. Call it again from `moved` for the row the cursor is on. A button runs a command, naming the key it is on, or presses a key in the view, and `off` greys it with the reason. `view.focused()` names the view a command at a view or an opener, or a button, runs in, which tells an opener's views apart.
 
 ```
 view.add(view.spec{name: "thing.log", title: "Log", side: "main",
@@ -130,7 +130,7 @@ view.rows("thing.log", [
 
 ## Opening files
 
-`editor.opener` opens the files it takes in views of the extension's own (api 1.1). A file a person opens goes to an opener whose `patterns` fit its name, the longer pattern first and the first added on a tie, else to one that takes `binary` files, those with a NUL in their first 8 KiB, else opens as text. `open(path, view, asked)` is handed a view already in a tab, named for the opener and a number, and sets it up with `view.add` of that name. One that fails, or gives back without that, loses the file to a text document, and why is said. The event `closed` says when a view's tab closed. `file.read(path, from, n)` gives part of a file as a text, fewer bytes at its end, `""` past it and `nil` when it cannot be read, and `text.byte` reads each byte.
+`editor.opener` opens the files it takes in views of the extension's own (api 1.1). A file a person opens goes to an opener whose `patterns` fit its name, the longer pattern first and the first added on a tie, else to one that takes `binary` files, those with a NUL in their first 8 KiB, else opens as text. `open(path, view, asked)` is handed a view already in a tab, named for the opener and a number, and sets it up with `view.add` of that name. One that fails, or gives back without that, loses the file to a text document, and why is said. The event `closed` says when a view's tab closed. `file.read(path, from, n)` gives part of a file as a text, fewer bytes at its end, `""` past it and `nil` when it cannot be read, and `text.byte` reads each byte. `editor.open(path, 0, 0, "thing.bytes")` opens a file in that opener's view, whatever would be chosen.
 
 ```
 editor.opener(editor.file_opener{name: "thing.bytes", binary: true, open: fun(path: str, name: str, asked: bool) do
@@ -208,7 +208,7 @@ mide ext test <folder>         play test/<name>.test and set what it did against
 mevl check --use <api folder> main.mevl
 ```
 
-A test script runs commands, opens and saves files, answers questions, scrolls and moves in views, folds headings, picks detail rows and presses buttons, with fixtures for the programs the extension starts and the files it reads. mide's [`src/ext/trial.mach`](https://github.com/briar-systems/mide/blob/main/src/ext/trial.mach) documents every step. The last line above needs only mevl, and is how the index checks an entry with no editor. `mevl lsp --use <api folder>` is a language server for extension programs, which the `mevl` extension starts by itself.
+A test script runs commands, opens and saves files, answers questions, scrolls and moves in views, folds headings, picks detail rows and presses buttons, with fixtures for the programs the extension starts and the files it reads. A program's `out` line is a line it writes, or one quoted word of exact bytes, as `out "a\0b"` for output parted by NUL. mide's [`src/ext/trial.mach`](https://github.com/briar-systems/mide/blob/main/src/ext/trial.mach) documents every step. The last line above needs only mevl, and is how the index checks an entry with no editor. `mevl lsp --use <api folder>` is a language server for extension programs, which the `mevl` extension starts by itself.
 
 CI, in `.github/workflows/ci.yml`, runs on a pull request and when started by hand. It takes the releases of mide and mevl that `MIDE_VERSION` and `MEVL_VERSION` name, and checks that the extension loads, that its program checks against the declarations that mide writes, that each sample in `test/` colors as its `.paint` says, that each test does what its `.out` says, and, when there is a `test/unit/all.mevl`, that it runs clean. Move the versions up when the extension takes up what a newer release brings.
 
