@@ -171,7 +171,7 @@ mevl check --use <api folder> main.mevl
 
 The last needs only mevl, and is how the index checks an entry with no editor. `mevl lsp --use <api folder>` is a language server for extension programs, which the `mevl` extension starts by itself.
 
-CI, in `.github/workflows/ci.yml`, runs on a pull request and when started by hand. It takes the latest releases of mide and mevl, and checks that the extension loads, that its program checks against the declarations that mide writes, that each sample in `test/` colors as its `.paint` says, and that each test does what its `.out` says.
+CI, in `.github/workflows/ci.yml`, runs on a pull request and when started by hand. It takes the releases of mide and mevl that `MIDE_VERSION` and `MEVL_VERSION` name, and checks that the extension loads, that its program checks against the declarations that mide writes, that each sample in `test/` colors as its `.paint` says, that each test does what its `.out` says, and, when there is a `test/unit/all.mevl`, that it runs clean. Move the versions up when the extension takes up what a newer release brings.
 
 ## Releasing
 
