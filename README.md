@@ -47,12 +47,14 @@ id      = "template"
 name    = "Template"
 version = "0.1.0"
 about   = "the lines that hold the words you choose, in a panel kept up to date on save"
+mide    = "0.3.0"
 api     = "1.0"
 runs    = ["grep"]
 ```
 
 - `id` is the extension's name, lowercase letters, digits and dashes. Its whole id is `account/name`, and the account is not written here: it is whoever publishes it, which for one installed from an index is the account of its repository. So this one, published from `you/mide-ext-thing` with `id = "thing"`, is `you/thing`.
-- `api` is the least version of the `mide.*` modules it needs, `"major.minor"`. A later minor version of the editor adds and takes nothing away, so an extension loads on any editor with the same major and at least its minor. `api = 1` reads as `"1.0"`. What the modules' files mark (api 1.1) needs `"1.1"`.
+- `mide` is the least mide it runs on, and it is given what that release gives: the `mide.*` modules at the api it gives and the mevl it embeds. A later mide loads it, and an earlier one from 0.3.0 on refuses it with both versions named. What the modules' files mark (api 1.1) came in mide 0.2.0, so it needs `mide = "0.2.0"` or later.
+- `api` is what mide before 0.3.0 reads in place of `mide`, the least version of the `mide.*` modules it needs, `"major.minor"`. mide 0.3.0 and later read `mide` when both are there, and read `api` alone as a mide: `api = 1` or `"1.0"` as 0.1.0, and `"1.1"` as 0.2.0. Keep it while the extension should still load on mide 0.2.
 - `runs` lists every program it may start. A command line whose program is not listed is refused as the extension loads, so the question mide asks before installing it tells the whole of it.
 - `version` is what a release is tagged, with a `v` before it.
 
@@ -75,7 +77,8 @@ local/template 0.1.0
   runs      grep
   view      local/template.lines left
   command   local/template.show [ctrl+alt+t]
-  command   local/template.look [r] in local/template.lines
+  command   local/template.look [r] at template.lines (view)
+  setting   words
 ```
 
 ## How a program runs
@@ -107,7 +110,7 @@ Its account is the one its git repository's origin names, so a clone of `https:/
 
 ## Views
 
-`mide.view` is a panel of rows the editor draws, scrolls and docks. [Its file](https://github.com/briar-systems/mide/blob/main/src/ext/api/view.mevl) is the guide, and what it says is marked (api 1.1) needs `api = "1.1"` in the manifest. An extension that says `"1.0"` loads as it did and is refused each of these with a message naming the manifest line.
+`mide.view` is a panel of rows the editor draws, scrolls and docks. [Its file](https://github.com/briar-systems/mide/blob/main/src/ext/api/view.mevl) is the guide, and what it says is marked (api 1.1) came in mide 0.2.0 and needs `mide = "0.2.0"` or later in the manifest. An extension that names an older mide loads as it did and is refused each of these with a message naming the mide that gives it.
 
 - A row is a `text`, or `parts`, each a text in a `tone`: the row tones, `lane1` to `lane8` for a graph's lanes, or `ref`, `head`, `tag` and `remote`, drawn as filled labels.
 - `columns: [view.column{name, width, align}]` set a view's rows of `cells` in columns under a header, each cell a text or parts, cut short with `…`. A width is a number of cells or `"fill"`. `view.columns(name, columns)` changes them while it runs, and `view.count(name, n)` the count of a view filled on demand.
@@ -200,17 +203,23 @@ set words = ["NOTE"]
 ## Checking
 
 ```
-mide ext check <folder>...     load each and say what it adds
+mide ext check <folder>...     load each, its program compiled, and say what it adds
 mide ext paint <folder> <file> show how it colors a file
-mide ext test <folder>         run its tests
-mide ext api <folder>          write the modules' declarations
 mide ext test <folder>         play test/<name>.test and set what it did against test/<name>.out
-mevl check --use <api folder> main.mevl
+mide ext run <file>            run one of its files with no editor, as test/unit/all.mevl
+mide ext lsp                   a language server for its program, for your editor
+mide ext api <folder>          write the modules' declarations
 ```
 
-A test script runs commands, opens and saves files, answers questions, scrolls and moves in views, folds headings, picks detail rows and presses buttons, with fixtures for the programs the extension starts and the files it reads. A program's `out` line is a line it writes, or one quoted word of exact bytes, as `out "a\0b"` for output parted by NUL, and `cursor <page> <line>` puts a page's cursor for `editor.line()`. mide's [`src/ext/trial.mach`](https://github.com/briar-systems/mide/blob/main/src/ext/trial.mach) documents every step. The last line above needs only mevl, and is how the index checks an entry with no editor. `mevl lsp --use <api folder>` is a language server for extension programs, which the `mevl` extension starts by itself.
+mide is the whole toolchain, with no mevl of its own to install: it embeds the mevl an extension's program runs on, and each of these compiles the program against the `mide.*` that release gives.
 
-CI, in `.github/workflows/ci.yml`, runs on a pull request and when started by hand. It takes the releases of mide and mevl that `MIDE_VERSION` and `MEVL_VERSION` name, and checks that the extension loads, that its program checks against the declarations that mide writes, that each sample in `test/` colors as its `.paint` says, that each test does what its `.out` says, and, when there is a `test/unit/all.mevl`, that it runs clean. Move the versions up when the extension takes up what a newer release brings.
+A test script runs commands, opens and saves files, answers questions, scrolls and moves in views, folds headings, picks detail rows and presses buttons, with fixtures for the programs the extension starts and the files it reads. A program's `out` line is a line it writes, or one quoted word of exact bytes, as `out "a\0b"` for output parted by NUL, and `cursor <page> <line>` puts a page's cursor for `editor.line()`. mide's [`src/ext/trial.mach`](https://github.com/briar-systems/mide/blob/main/src/ext/trial.mach) documents every step.
+
+`mide ext run test/unit/all.mevl` runs an extension's own unit tests from any folder, as its extension is the nearest folder at or above the file that holds an `extension.toml`. The file is loaded as the editor loads `main.mevl`, its uses found in the extension's folder, with the stage `mide ext test` plays behind every `mide.*` it calls, and as the author's own tests it is also given `std.file` and `std.console.read` to read its fixtures. It ends 1 when the program fails.
+
+`mide ext lsp` is a language server for mevl over stdin and stdout that knows `mide.*`, for whatever editor an extension is written in.
+
+CI, in `.github/workflows/ci.yml`, runs on a pull request and when started by hand. It takes the release of mide that `MIDE_VERSION` names, and checks that the extension loads, its program compiled against that mide's declarations, that each sample in `test/` colors as its `.paint` says, that each test does what its `.out` says, and, when there is a `test/unit/all.mevl`, that `mide ext run` runs it clean. Move the version up, and `mide` in the manifest with it, when the extension takes up what a newer release brings.
 
 ## Releasing
 
