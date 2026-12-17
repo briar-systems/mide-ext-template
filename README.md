@@ -101,7 +101,7 @@ mide ext dev --remove ~/src/mide-ext-thing load from there no more
 
 `mide ext dev` keeps the folders in `[extensions] dev` of your own settings file, each an absolute path, or `account=path` when `--as` named the account. A folder holding `extension.toml` is one extension, and any other holds one in each of its folders that does. Each loads from where it is and is watched there, so a save in the clone loads it again, and a running editor takes up a change to the list at once.
 
-Its account is the one its git repository's origin names, so a clone of `https://github.com/you/mide-ext-thing` is `you/thing`. With no origin, or one that names no account, it is `local`. A dev extension loads in place of an installed one of its id, which is set aside and kept on disk as it is, and comes back as soon as no dev folder gives that id. The indexes never update, replace or write over a dev extension, and the Extensions panel marks one `d` and names the folder it loads from on its page, which is also where a failed load says why.
+Its account is the one its git repository's origin names, so a clone of `https://github.com/you/mide-ext-thing` is `you/thing`. With no origin, or one that names no account, it is `local`. A dev extension loads in place of an installed one of its id, which is set aside and kept on disk as it is, and comes back as soon as no dev folder gives that id. The indexes never update, replace or write over a dev extension. The Extensions view lists one as `dev <path>`, and its detail names the folder it loads from and what it said last, which is where a failed load says why. In the view, Add Dev Extension does what `mide ext dev <path>` does, and Stop dev on a dev extension what `mide ext dev --remove` does.
 
 ## A language
 
