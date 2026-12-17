@@ -1,7 +1,8 @@
 name: CI
 
-# the extension loads in the latest released editor, its program checks against the
-# declarations that editor writes, and it colors its samples as their .paint files say
+# the extension loads in a released editor, its program checks against the declarations
+# that editor writes, it colors its samples as their .paint files say, it does what its
+# test scripts' .out files say, and its program's own tests pass
 
 on:
   pull_request:
@@ -15,6 +16,11 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
+env:
+  # the releases the extension is checked with
+  MIDE_VERSION: 0.2.1
+  MEVL_VERSION: 0.4.0
+
 jobs:
   check:
     name: check
@@ -26,20 +32,19 @@ jobs:
           path: ext
           persist-credentials: false
       - name: mide and mevl
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          # the latest release of each, its archive checked against the sums published with it
+          # each release's archive, checked against the sums published with it
           fetch() {
-            repo=$1 name=$2
-            dir="$RUNNER_TEMP/$name"
-            mkdir -p "$dir"
-            gh release download -R "briar-systems/$repo" -D "$dir" -p "$name-*-linux-x86_64.tar.gz" -p SHA256SUMS
-            (cd "$dir" && sha256sum -c --ignore-missing SHA256SUMS && tar -xzf "$name"-*-linux-x86_64.tar.gz)
-            echo "$(dirname "$(find "$dir" -type f -name "$name" | head -n 1)")" >> "$GITHUB_PATH"
+            repo=$1 name=$2 version=$3
+            base="https://github.com/briar-systems/$repo/releases/download/v$version"
+            curl -fsSL -o "$name.tar.gz" "$base/$name-$version-linux-x86_64.tar.gz"
+            curl -fsSL -o "$name.sums" "$base/SHA256SUMS"
+            grep " $name-$version-linux-x86_64.tar.gz\$" "$name.sums" | sed "s/ .*/  $name.tar.gz/" | sha256sum -c -
+            mkdir -p "$RUNNER_TEMP/$name" && tar -xzf "$name.tar.gz" -C "$RUNNER_TEMP/$name"
+            echo "$(dirname "$(find "$RUNNER_TEMP/$name" -type f -name "$name" | head -n 1)")" >> "$GITHUB_PATH"
           }
-          fetch mide mide
-          fetch mevl mevl
+          fetch mide mide "$MIDE_VERSION"
+          fetch mevl mevl "$MEVL_VERSION"
       - name: loads
         run: mide ext check ext
       - name: checks against the editor's declarations
@@ -50,7 +55,7 @@ jobs:
         run: |
           bad=0
           for sample in ext/test/* ext/test/.[!.]*; do
-            case "$sample" in *.paint) continue ;; esac
+            case "$sample" in *.paint|*.test|*.out) continue ;; esac
             [ -f "$sample" ] || continue
             if [ ! -f "$sample.paint" ]; then
               echo "::error::$sample has no .paint to compare with"; bad=1; continue
@@ -58,6 +63,17 @@ jobs:
             mide ext paint ext "$sample" | diff -u "$sample.paint" - || bad=1
           done
           exit $bad
+      - name: does what its tests say
+        run: |
+          # only an extension with test scripts has tests to run
+          set -- ext/test/*.test
+          [ -f "$1" ] || exit 0
+          mide ext test ext
+      - name: its program's own tests pass
+        run: |
+          # only an extension with a test/unit/all.mevl has them
+          [ -f ext/test/unit/all.mevl ] || exit 0
+          mevl run --use ext ext/test/unit/all.mevl
 
   # the one check the main branch requires
   gate:

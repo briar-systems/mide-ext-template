@@ -1,0 +1,7 @@
+> start
+view template.lines Lines
+> run template.show
+show template.lines focus
+read words [TODO FIXME]
+start grep -rnIF --exclude-dir=.git -e TODO -e FIXME .
+warn "grep: ./locked: Permission denied"

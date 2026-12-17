@@ -1,0 +1,19 @@
+# a save or a change of the words looks again while the panel is shown, and nothing
+# does once it is hidden
+set words = ["TODO"]
+
+program grep -rnIF --exclude-dir=.git -e TODO .
+out ./a.txt:1:TODO one
+
+# grep ends 1 when no line holds the words
+program grep -rnIF --exclude-dir=.git -e NOTE .
+code 1
+
+save a.txt
+| TODO one
+run template.show
+save a.txt
+set words = ["NOTE"]
+hide template.lines
+save a.txt
+| no more

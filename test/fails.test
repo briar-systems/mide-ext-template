@@ -1,0 +1,6 @@
+# grep ending 2 failed, and what it wrote to its error stream is the warning
+program grep -rnIF --exclude-dir=.git -e TODO -e FIXME .
+err grep: ./locked: Permission denied
+code 2
+
+run template.show
