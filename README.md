@@ -1,0 +1,172 @@
+# mide-ext-template
+
+Where a [mide](https://github.com/briar-systems/mide) extension starts. Press "Use this template", name the new repository `mide-ext-<name>`, and you have an extension that loads, a CI that checks it against the latest mide release, and this guide to writing the rest.
+
+## Starting
+
+1. Make a repository from this template, `mide-ext-<name>`, and clone it.
+2. In `extension.toml`, change `id` to `<name>`, and `name`, `about` and `runs` to say what yours is and starts. `version` starts at `0.1.0`.
+3. In `main.mevl`, change `template.` to `<name>.` in the names of the panel and the commands, as a program names what it adds after its own id. Then make the program yours.
+4. `mide ext dev .` in the clone loads it in your editor from there, and loads it again on every save.
+5. Push and open a pull request. CI checks it, and passes on the template as it stands.
+
+## What an extension is
+
+mide by itself is a text editor with a file tree, panes, terminals, a debugger view and settings. What it knows of any language, and everything else that is not for every person, comes from extensions: a folder holding a manifest, `extension.toml`, and a program in [mevl](https://github.com/briar-systems/mevl), `main.mevl`.
+
+An extension can add
+
+- languages: how a kind of file is colored, its language server, the tools that build, run, test and format it, and its debug adapter
+- settings, shown in the Settings view with the editor's own
+- commands, with keys, in the palette and on the key bar
+- rows in the right button's menus
+- panels: views of rows it fills, with keys of their own
+- things that happen by themselves: on a save, on a timer, when a file changes
+- programs run apart from the editor, their output handed back
+- pages of text in a tab, questions, and lines on the status bar
+
+The modules are declared in mide's [`src/ext/api/`](https://github.com/briar-systems/mide/tree/main/src/ext/api), one file each, and those files are the reference: every record's fields and every function, with what each does. `mide ext api <folder>` writes them out, and a running editor keeps them in `~/.config/mide/api/`.
+
+| module | what it is for |
+|---|---|
+| `mide.language` | a language: files, coloring, server, tools |
+| `mide.setting` | settings of the extension's own |
+| `mide.command` | commands and their keys |
+| `mide.menu` | rows in the menus |
+| `mide.view` | panels of rows |
+| `mide.event` | saves, opens, closes, timers, watched files |
+| `mide.process` | programs run apart from the editor |
+| `mide.editor` | the open document, pages, the status bar, questions |
+
+## The manifest
+
+```toml
+id      = "template"
+name    = "Template"
+version = "0.1.0"
+about   = "the lines that hold the words you choose, in a panel kept up to date on save"
+api     = "1.0"
+runs    = ["grep"]
+```
+
+- `id` is the extension's name, lowercase letters, digits and dashes. Its whole id is `account/name`, and the account is not written here: it is whoever publishes it, which for one installed from an index is the account of its repository. So this one, published from `you/mide-ext-thing` with `id = "thing"`, is `you/thing`.
+- `api` is the least version of the `mide.*` modules it needs, `"major.minor"`. A later minor version of the editor adds and takes nothing away, so an extension loads on any editor with the same major and at least its minor. `api = 1` reads as `"1.0"`.
+- `runs` lists every program it may start. A command line whose program is not listed is refused as the extension loads, so the question mide asks before installing it tells the whole of it.
+- `version` is what a release is tagged, with a `v` before it.
+
+## The program
+
+`main.mevl` here is a panel of the lines in the folder that hold any of the words a setting lists, under a heading for each file, looked for again whenever a file is saved. It is one of each of the things most extensions are made of:
+
+- a setting: `setting.add` declares `words`, a list a person sets in the settings file or the Settings view, and `setting.get("words")` reads it
+- a panel of rows: `view.add` declares the panel, with `pick` called on the row a person chooses, and `view.rows` fills it, a heading row for each file and a row set in under it for each line
+- a command with keys: `template.show` on `ctrl+alt+t` from anywhere, and `template.look` on `r` only in the panel, as its `at` names it
+- a process: `process.run` starts `grep`, which `runs` lists, and `found` is handed its exit code and what it wrote when it ends
+- a save event: `event.on("save", again)` looks again while the panel is on screen, and `event.on("settings", again)` does the same when the settings change
+
+What a program names after its own id, as `template.show` or the panel `template.lines`, the editor keeps with the account before it, as `you/template.show`, so two accounts' extensions of one name never meet. A program writes its names without the account, and refers to its own the same way. Its settings are the table `["you/template"]` of the settings file.
+
+`mide ext check .` loads it with no editor and says what it adds:
+
+```
+local/template 0.1.0
+  runs      grep
+  view      local/template.lines left
+  command   local/template.show [ctrl+alt+t]
+  command   local/template.look [r] in local/template.lines
+```
+
+## How a program runs
+
+The program runs once, as the extension loads, in two seconds at most. What it adds stays. If it left functions to be called, as `run`, `pick`, `done` and the function of an event are, it is kept, and otherwise it is let go and costs nothing more.
+
+Nothing calls a program where a thing happens. A key pressed, a row chosen, a file saved and a program ended each put a call in a queue, and the queue is run once a frame, each call cut off after a quarter of a second. So a program never runs inside the editor's own work, and one that runs on is ended with its failure said, the extension still there.
+
+**Only a person's doing may take the keyboard.** A call is a person's when it comes from a command they ran, a row they chose, an answer they gave, or the end of a program one of those started. Only such a call may ask (`editor.ask`, `pick`, `confirm`) or give a panel or a page the keyboard. What happens by itself may say things and fill panels, and what it shows does not take the place of what is being worked on.
+
+**Programs are run apart.** `process.run` starts a program with its words given one by one, never through a shell, and hands what it wrote to `done` when it ends. Sixteen may run at once for an extension, and 8 MiB of each stream is kept.
+
+**Settings** are in the table of the settings file named by the extension's id. One declared with `mine` is read only from a person's own file, never a folder's `.mide.toml`, and only such a setting may name a program. Settings files are read after extensions load, so a program reads its settings in `event.on("settings", ...)`, which is also called whenever they change, or later, as this one does when a person asks it to look.
+
+## Working in your clone
+
+An extension is loaded again whenever its `extension.toml` or `main.mevl` changes, so writing one is: edit, save, look.
+
+```
+mide ext dev ~/src/mide-ext-thing        load it from there
+mide ext dev ~/src/exts --as you         a folder of several, under an account named here
+mide ext dev                             each folder, and the extensions it holds
+mide ext dev --remove ~/src/mide-ext-thing load from there no more
+```
+
+`mide ext dev` keeps the folders in `[extensions] dev` of your own settings file, each an absolute path, or `account=path` when `--as` named the account. A folder holding `extension.toml` is one extension, and any other holds one in each of its folders that does. Each loads from where it is and is watched there, so a save in the clone loads it again, and a running editor takes up a change to the list at once.
+
+Its account is the one its git repository's origin names, so a clone of `https://github.com/you/mide-ext-thing` is `you/thing`. With no origin, or one that names no account, it is `local`. A dev extension loads in place of an installed one of its id, which is set aside and kept on disk as it is, and comes back as soon as no dev folder gives that id. The indexes never update, replace or write over a dev extension, and the Extensions panel marks one `d` and names the folder it loads from on its page, which is also where a failed load says why.
+
+## A language
+
+`mide.language` is the largest module, and [its file](https://github.com/briar-systems/mide/blob/main/src/ext/api/language.mevl) is its guide. In short:
+
+- `syntax` says how text is colored without any server: words, regions (strings and comments), marks, and what a word is by what stands before or after it. All of what it can say is in the index's [Coloring a language](https://github.com/briar-systems/mide-ext/blob/main/doc/coloring.md).
+- `server` is a language server's command line. Names are then colored by what the server says they are, over the syntax's colors, and `server.colors` says what the server's own kinds of name are.
+- `build`, `run`, `test`, `format` and `debug` are command lines with holes: `{file}`, `{root}`, `{out}`, and `{name}` for a setting of the extension. A list setting is a whole command line a person can replace or empty.
+- `build.problems` says how the build's output is read into the problems list, by line patterns or by paths into JSON records.
+
+```
+setting.add(setting.spec{key: "server", kind: "list", list: ["gopls"], mine: true, about: "the language server's command line, empty for none"})
+
+language.add(language.spec{
+    id: "go",
+    files: [".go"],
+    roots: ["go.mod"],
+    server: language.server{run: ['{server}'], colors: ["variable.readonly=constant"]},
+    build: language.tool{
+        run: ["go", "build", "./..."],
+        problems: language.reader{lines: ['{file}:{line}:{column}: {message}']},
+    },
+})
+```
+
+Words with holes are written in raw text, `'{file}'`, since `"{file}"` reads `file` as a name of the script.
+
+### Coloring samples
+
+`mide ext paint <folder> <file>` prints each line of a file and under it a letter for the class of each byte: blank for plain, `k` keyword, `t` type, `f` function, `c` constant, `n` number, `s` string, `#` comment, `a` attribute, `$` comptime and `.` punctuation. A language extension keeps samples in `test/`, each beside a `.paint` file of what that prints, and CI fails when the two differ:
+
+```
+test/sample.lua
+test/sample.lua.paint      mide ext paint . test/sample.lua > test/sample.lua.paint
+```
+
+Write the sample to hold every kind of thing the syntax colors, read its `.paint` by eye, and keep it once it is right. `test/` is not installed. [mide-ext-lua](https://github.com/briar-systems/mide-ext-lua) is the reference: a language with a server, a formatter and run, its settings, and its samples.
+
+## Checking
+
+```
+mide ext check <folder>...     load each and say what it adds
+mide ext paint <folder> <file> show how it colors a file
+mide ext api <folder>          write the modules' declarations
+mevl check --use <api folder> main.mevl
+```
+
+The last needs only mevl, and is how the index checks an entry with no editor. `mevl lsp --use <api folder>` is a language server for extension programs, which the `mevl` extension starts by itself.
+
+CI, in `.github/workflows/ci.yml`, runs on a pull request and when started by hand. It takes the latest releases of mide and mevl, and checks that the extension loads, that its program checks against the declarations that mide writes, and that each sample in `test/` colors as its `.paint` says.
+
+## Releasing
+
+A tag, `v` and the version in `extension.toml`, is a release, as `v0.1.0`. There is nothing to build: the index pins the tag's commit and the hash of its files, and mide fetches the source at that commit. Every file but `.github/`, `test/`, `.gitignore` and `.gitattributes` is installed.
+
+## Getting listed
+
+The index is [briar-systems/mide-ext](https://github.com/briar-systems/mide-ext), which mide reads by default. An extension is listed by a pull request there adding `index/<account>/<name>.toml`, which its `tool/add.sh` writes from your repository at its newest release tag:
+
+```
+tool/add.sh https://github.com/you/mide-ext-thing
+```
+
+A maintainer reads every new entry, and every change to an entry's source, before it merges. Once listed, the index looks for a later release tag of every entry each hour and opens a pull request pinning it, which merges by itself once its CI passes, as long as it comes from the same source and lists no program the entry did not list before. One that adds a program waits for a maintainer.
+
+## License
+
+MIT, see `LICENSE`. An extension made from this template is yours to license as you like.

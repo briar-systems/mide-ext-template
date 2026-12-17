@@ -1,0 +1,80 @@
+# a panel of the lines in the folder that hold any of the words the `words` setting
+# lists, under a heading for each file, looked for again whenever a file is saved
+
+use mide.command
+use mide.editor
+use mide.event
+use mide.process
+use mide.setting
+use mide.view
+use std.parse
+use std.text
+
+var PANEL: str = "template.lines"
+
+setting.add(setting.spec{key: "words", kind: "list", list: ["TODO", "FIXME"], about: "the words a line is listed for"})
+
+# grep writes file:line:text, ending 1 when it found nothing and 2 when it failed
+fun found(code: num, out: str, errs: str) do
+    if code > 1 do
+        editor.warn(text.trim(errs))
+        ret
+    end
+    var rows: []view.row = []
+    var file: str = ""
+    var count: num = 0
+    for l in text.split(out, "\n") do
+        var parts: []str = text.split(l, ":")
+        if parts.len < 3 do
+            cnt
+        end
+        if parts[1] != file do
+            file = parts[1]
+            rows.push(view.row{id: file + ":1", text: file, head: true})
+        end
+        # a row's id is the file and line choosing it opens
+        var place: str = file + ":" + parts[2]
+        rows.push(view.row{id: place, text: text.trim(l[place.len + 2..l.len]), detail: parts[2], depth: 1})
+        count = count + 1
+    end
+    view.rows(PANEL, rows)
+    view.title(PANEL, "Lines {count}")
+end
+
+fun look() do
+    var words: []str = setting.get("words")
+    if words.len == 0 do
+        view.rows(PANEL, [])
+        ret
+    end
+    var line: []str = ["grep", "-rnIF", "--exclude-dir=.git"]
+    for w in words do
+        line.push("-e")
+        line.push(w)
+    end
+    line.push(".")
+    process.run(process.spec{run: line, done: found})
+end
+
+fun go(id: str) do
+    var parts: []str = text.split(id, ":")
+    editor.open(parts[1], parse.num(parts[2]))
+end
+
+fun show() do
+    view.show(PANEL)
+    look()
+end
+
+# a save or a change of settings only matters while the panel is there to see it
+fun again(path: str) do
+    if view.shown(PANEL) do
+        look()
+    end
+end
+
+view.add(view.spec{name: PANEL, title: "Lines", empty: "no line holds the words", pick: go})
+command.add(command.spec{name: "template.show", title: "Template: Show", keys: "ctrl+alt+t", run: show})
+command.add(command.spec{name: "template.look", title: "Template: Look Again", keys: "r", at: PANEL, hint: "look again", run: look})
+event.on("save", again)
+event.on("settings", again)

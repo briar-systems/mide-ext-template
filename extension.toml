@@ -1,0 +1,6 @@
+id      = "template"
+name    = "Template"
+version = "0.1.0"
+about   = "the lines that hold the words you choose, in a panel kept up to date on save"
+api     = "1.0"
+runs    = ["grep"]
