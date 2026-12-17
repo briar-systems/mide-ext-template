@@ -1,7 +1,8 @@
 name: CI
 
 # the extension loads in the latest released editor, its program checks against the
-# declarations that editor writes, and it colors its samples as their .paint files say
+# declarations that editor writes, it colors its samples as their .paint files say, and
+# it does what its test scripts' .out files say
 
 on:
   pull_request:
@@ -50,7 +51,7 @@ jobs:
         run: |
           bad=0
           for sample in ext/test/* ext/test/.[!.]*; do
-            case "$sample" in *.paint) continue ;; esac
+            case "$sample" in *.paint|*.test|*.out) continue ;; esac
             [ -f "$sample" ] || continue
             if [ ! -f "$sample.paint" ]; then
               echo "::error::$sample has no .paint to compare with"; bad=1; continue
@@ -58,6 +59,12 @@ jobs:
             mide ext paint ext "$sample" | diff -u "$sample.paint" - || bad=1
           done
           exit $bad
+      - name: does what its tests say
+        run: |
+          # only an extension with test scripts has tests to run
+          set -- ext/test/*.test
+          [ -f "$1" ] || exit 0
+          mide ext test ext
 
   # the one check the main branch requires
   gate:

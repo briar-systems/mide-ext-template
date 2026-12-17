@@ -140,18 +140,38 @@ test/sample.lua.paint      mide ext paint . test/sample.lua > test/sample.lua.pa
 
 Write the sample to hold every kind of thing the syntax colors, read its `.paint` by eye, and keep it once it is right. `test/` is not installed. [mide-ext-lua](https://github.com/briar-systems/mide-ext-lua) is the reference: a language with a server, a formatter and run, its settings, and its samples.
 
+### Tests
+
+`mide ext test <folder>` plays each `test/<name>.test` with no editor and no program run, and compares what the extension did with `test/<name>.out`. A script is lines: fixtures say what a program the extension starts writes and the status it ends with, and steps do what a person would. This template's own are in `test/`.
+
+```
+# when it starts grep with these words, grep writes this line and ends 0
+program grep -rnIF --exclude-dir=.git -e TODO -e FIXME .
+out ./b.txt:1:TODO first
+code 0
+
+run template.show
+choose template.lines ./b.txt:1
+save a.txt
+| TODO first
+set words = ["NOTE"]
+```
+
+`run` runs a command as its key would, `choose` chooses the row of an id as enter would, `save` saves a file with the text of the `|` lines after it, and `set` changes a setting of the extension. The other steps are `open` and `close`, `hide <view>`, `answer [text]` and `dismiss` for what it asked, `wait <seconds>` for its timers and `change <path>` for a path it watches. What it did is written a line each: the steps, the rows and titles of its views, what it said and warned, its status, the settings it read, the command lines it started, the files and pages it opened. `mide ext test <folder> --write` writes that to each `.out`. Read it by eye and keep it once it is right, and CI fails when the extension comes to do something else.
+
 ## Checking
 
 ```
 mide ext check <folder>...     load each and say what it adds
 mide ext paint <folder> <file> show how it colors a file
+mide ext test <folder>         run its tests
 mide ext api <folder>          write the modules' declarations
 mevl check --use <api folder> main.mevl
 ```
 
 The last needs only mevl, and is how the index checks an entry with no editor. `mevl lsp --use <api folder>` is a language server for extension programs, which the `mevl` extension starts by itself.
 
-CI, in `.github/workflows/ci.yml`, runs on a pull request and when started by hand. It takes the latest releases of mide and mevl, and checks that the extension loads, that its program checks against the declarations that mide writes, and that each sample in `test/` colors as its `.paint` says.
+CI, in `.github/workflows/ci.yml`, runs on a pull request and when started by hand. It takes the latest releases of mide and mevl, and checks that the extension loads, that its program checks against the declarations that mide writes, that each sample in `test/` colors as its `.paint` says, and that each test does what its `.out` says.
 
 ## Releasing
 

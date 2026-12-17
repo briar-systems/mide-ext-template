@@ -1,0 +1,9 @@
+# the panel lists the lines grep finds, under a heading for each file, and choosing a
+# line opens its file there
+program grep -rnIF --exclude-dir=.git -e TODO -e FIXME .
+out ./src/a.txt:3:  TODO: say why
+out ./src/a.txt:9:FIXME this
+out ./b.txt:1:TODO first
+
+run template.show
+choose template.lines ./src/a.txt:9
