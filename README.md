@@ -47,14 +47,13 @@ id      = "template"
 name    = "Template"
 version = "0.1.0"
 about   = "the lines that hold the words you choose, in a panel kept up to date on save"
-mide    = "0.3.0"
-api     = "1.0"
+mide    = "0.5.0"
 runs    = ["grep"]
 ```
 
 - `id` is the extension's name, lowercase letters, digits and dashes. Its whole id is `account/name`, and the account is not written here: it is whoever publishes it, which for one installed from an index is the account of its repository. So this one, published from `you/mide-ext-thing` with `id = "thing"`, is `you/thing`.
-- `mide` is the least mide it runs on, and it is given what that release gives: the `mide.*` modules at the api it gives and the mevl it embeds. A later mide loads it, and an earlier one from 0.3.0 on refuses it with both versions named. What the modules' files mark (api 1.1) came in mide 0.2.0, so it needs `mide = "0.2.0"` or later.
-- `api` is what mide before 0.3.0 reads in place of `mide`, the least version of the `mide.*` modules it needs, `"major.minor"`. mide 0.3.0 and later read `mide` when both are there, and read `api` alone as a mide: `api = 1` or `"1.0"` as 0.1.0, and `"1.1"` as 0.2.0. Keep it while the extension should still load on mide 0.2.
+- `mide` is the least mide it runs on, and it is given what that release gives: the `mide.*` modules at the api it gives and the mevl it embeds. A later mide loads it, and an earlier one from 0.3.0 on refuses it with both versions named. What the modules' files mark (api 1.1) came in mide 0.2.0, so it needs `mide = "0.2.0"` or later, and (api 1.2) in mide 0.5.0.
+- `api` is what mide before 0.3.0 read in place of `mide`, the least version of the `mide.*` modules it needs, `"major.minor"`. mide 0.3.0 and later read `mide` when both are there, and read `api` alone as a mide: `api = 1` or `"1.0"` as 0.1.0, and `"1.1"` as 0.2.0. A new extension leaves it out.
 - `runs` lists every program it may start. A command line whose program is not listed is refused as the extension loads, so the question mide asks before installing it tells the whole of it.
 - `version` is what a release is tagged, with a `v` before it.
 
@@ -110,7 +109,7 @@ Its account is the one its git repository's origin names, so a clone of `https:/
 
 ## Views
 
-`mide.view` is a panel of rows the editor draws, scrolls and docks. [Its file](https://github.com/briar-systems/mide/blob/main/src/ext/api/view.mevl) is the guide, and what it says is marked (api 1.1) came in mide 0.2.0 and needs `mide = "0.2.0"` or later in the manifest. An extension that names an older mide loads as it did and is refused each of these with a message naming the mide that gives it.
+`mide.view` is a panel of rows the editor draws, scrolls and docks. [Its file](https://github.com/briar-systems/mide/blob/main/src/ext/api/view.mevl) is the guide, and what it says is marked (api 1.1) came in mide 0.2.0 and needs `mide = "0.2.0"` or later in the manifest, and what is marked (api 1.2) came in mide 0.5.0: text laid out as a page is at the view's width, measured, wrapped and colored as a language, and views `beside` the document. An extension that names an older mide loads as it did and is refused each of these with a message naming the mide that gives it.
 
 - A row is a `text`, or `parts`, each a text in a `tone`: the row tones, `lane1` to `lane8` for a graph's lanes, or `ref`, `head`, `tag` and `remote`, drawn as filled labels.
 - `columns: [view.column{name, width, align}]` set a view's rows of `cells` in columns under a header, each cell a text or parts, cut short with `…`. A width is a number of cells or `"fill"`. `view.columns(name, columns)` changes them while it runs, and `view.count(name, n)` the count of a view filled on demand.
@@ -151,7 +150,8 @@ end})
 - `syntax` says how text is colored without any server: words, regions (strings and comments), marks, and what a word is by what stands before or after it. All of what it can say is in the index's [Coloring a language](https://github.com/briar-systems/mide-ext/blob/main/doc/coloring.md).
 - `server` is a language server's command line. Names are then colored by what the server says they are, over the syntax's colors, and `server.colors` says what the server's own kinds of name are.
 - `build`, `run`, `test`, `format` and `debug` are command lines with holes: `{file}`, `{root}`, `{out}`, and `{name}` for a setting of the extension. A list setting is a whole command line a person can replace or empty.
-- `build.problems` says how the build's output is read into the problems list, by line patterns or by paths into JSON records.
+- `build.problems` says how the build's output is read into the problems list, by line patterns or by paths into JSON records, and with `outputs` which file the build wrote for each artifact (api 1.2).
+- `language.offer` gives runs and tests for the folder, each shaped as a `[[run]]` table is, as one for each program the project builds. They're listed in `Alt+F5` as the extension's, beneath any run the person's settings name (api 1.2).
 
 ```
 setting.add(setting.spec{key: "server", kind: "list", list: ["gopls"], mine: true, about: "the language server's command line, empty for none"})
