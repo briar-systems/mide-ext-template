@@ -20,7 +20,8 @@ An extension can add
 - settings, shown in the Settings view with the editor's own
 - commands, with keys, in the palette and on the key bar
 - rows in the right button's menus
-- panels: views of rows it fills, with keys of their own
+- panels: views of rows it fills, with keys of their own, in columns, filled on demand, with a detail and buttons
+- views of the files it opens, in place of a text document
 - things that happen by themselves: on a save, on a timer, when a file changes
 - programs run apart from the editor, their output handed back
 - pages of text in a tab, questions, and lines on the status bar
@@ -36,7 +37,8 @@ The modules are declared in mide's [`src/ext/api/`](https://github.com/briar-sys
 | `mide.view` | panels of rows |
 | `mide.event` | saves, opens, closes, timers, watched files |
 | `mide.process` | programs run apart from the editor |
-| `mide.editor` | the open document, pages, the status bar, questions |
+| `mide.editor` | the open document, pages, the status bar, questions, the clipboard, openers |
+| `mide.file` | part of a file and its size (api 1.1) |
 
 ## The manifest
 
@@ -50,7 +52,7 @@ runs    = ["grep"]
 ```
 
 - `id` is the extension's name, lowercase letters, digits and dashes. Its whole id is `account/name`, and the account is not written here: it is whoever publishes it, which for one installed from an index is the account of its repository. So this one, published from `you/mide-ext-thing` with `id = "thing"`, is `you/thing`.
-- `api` is the least version of the `mide.*` modules it needs, `"major.minor"`. A later minor version of the editor adds and takes nothing away, so an extension loads on any editor with the same major and at least its minor. `api = 1` reads as `"1.0"`.
+- `api` is the least version of the `mide.*` modules it needs, `"major.minor"`. A later minor version of the editor adds and takes nothing away, so an extension loads on any editor with the same major and at least its minor. `api = 1` reads as `"1.0"`. What the modules' files mark (api 1.1) needs `"1.1"`.
 - `runs` lists every program it may start. A command line whose program is not listed is refused as the extension loads, so the question mide asks before installing it tells the whole of it.
 - `version` is what a release is tagged, with a `v` before it.
 
@@ -102,6 +104,42 @@ mide ext dev --remove ~/src/mide-ext-thing load from there no more
 `mide ext dev` keeps the folders in `[extensions] dev` of your own settings file, each an absolute path, or `account=path` when `--as` named the account. A folder holding `extension.toml` is one extension, and any other holds one in each of its folders that does. Each loads from where it is and is watched there, so a save in the clone loads it again, and a running editor takes up a change to the list at once.
 
 Its account is the one its git repository's origin names, so a clone of `https://github.com/you/mide-ext-thing` is `you/thing`. With no origin, or one that names no account, it is `local`. A dev extension loads in place of an installed one of its id, which is set aside and kept on disk as it is, and comes back as soon as no dev folder gives that id. The indexes never update, replace or write over a dev extension. The Extensions view lists one as `dev <path>`, and its detail names the folder it loads from and what it said last, which is where a failed load says why. In the view, Add Dev Extension does what `mide ext dev <path>` does, and Stop dev on a dev extension what `mide ext dev --remove` does.
+
+## Views
+
+`mide.view` is a panel of rows the editor draws, scrolls and docks. [Its file](https://github.com/briar-systems/mide/blob/main/src/ext/api/view.mevl) is the guide, and what it says is marked (api 1.1) needs `api = "1.1"` in the manifest. An extension that says `"1.0"` loads as it did and is refused each of these with a message naming the manifest line.
+
+- A row is a `text`, or `parts`, each a text in a `tone`: the row tones, `lane1` to `lane8` for a graph's lanes, or `ref`, `head`, `tag` and `remote`, drawn as filled labels.
+- `columns: [view.column{name, width, align}]` set a view's rows of `cells` in columns under a header, each cell a text or parts, cut short with `…`. A width is a number of cells or `"fill"`. Call `view.add` again to change them.
+- A view of many rows gives `count` and `fill(from, n)` in place of `view.rows`. The editor asks for the rows on screen alone, from 1, and keeps them until `view.changed(name)` or `view.count(name, n)`. `view.select_at(name, index)` goes to a row and scrolls it into view.
+- `moved(id, stop)` is told where the cursor rests. With `cursor: "part"` it rests on the parts that are `stop: true`, counted from 1 across the row in the order it is drawn, through the columns and the parts of each cell.
+- A heading with an id folds the rows under it, and `folded: true` starts it folded.
+- `side: "main"` opens it as a tab where documents open. `view.detail(name, rows, buttons)` fills the area beside its rows, which `Tab` takes the keyboard to, with `detail_pick` and `detail_moved`. Call it again from `moved` for the row the cursor is on. A button runs a command, naming the key it is on, or presses a key in the view, and `off` greys it with the reason.
+
+```
+view.add(view.spec{name: "thing.log", title: "Log", side: "main",
+    columns: [view.column{name: "", width: 3}, view.column{name: "SUBJECT"}, view.column{name: "WHEN", width: 4, align: "right"}],
+    moved: fun(id: str, stop: num) do
+        view.detail("thing.log", [view.row{id: "a.txt", mark: "M", tone: "changed", text: "a.txt"}],
+            [view.button{label: "Push", command: "thing.push", off: "nothing to push"}])
+    end})
+view.rows("thing.log", [
+    view.row{id: "c1", cells: [[view.part{text: "*", tone: "lane1"}], [view.part{text: "main", tone: "ref"}, view.part{text: " a fix"}], "2h"]}
+])
+```
+
+## Opening files
+
+`editor.opener` opens the files it takes in views of the extension's own (api 1.1). A file a person opens goes to an opener whose `patterns` fit its name, the longer pattern first and the first added on a tie, else to one that takes `binary` files, those with a NUL in their first 8 KiB, else opens as text. `open(path, view, asked)` is handed a view already in a tab, named for the opener and a number, and sets it up with `view.add` of that name. One that fails, or gives back without that, loses the file to a text document, and why is said. The event `closed` says when a view's tab closed. `file.read(path, from, n)` gives part of a file as a text, fewer bytes at its end, `""` past it and `nil` when it cannot be read, and `text.byte` reads each byte.
+
+```
+editor.opener(editor.file_opener{name: "thing.bytes", binary: true, open: fun(path: str, name: str, asked: bool) do
+    view.add(view.spec{name: name, side: "main", count: (file.size(path) + 15) // 16, cursor: "part",
+        fill: fun(from: num, n: num) []view.row do
+            ret rows_of(file.read(path, (from - 1) * 16, n * 16), from)
+        end})
+end})
+```
 
 ## A language
 
@@ -166,10 +204,11 @@ mide ext check <folder>...     load each and say what it adds
 mide ext paint <folder> <file> show how it colors a file
 mide ext test <folder>         run its tests
 mide ext api <folder>          write the modules' declarations
+mide ext test <folder>         play test/<name>.test and set what it did against test/<name>.out
 mevl check --use <api folder> main.mevl
 ```
 
-The last needs only mevl, and is how the index checks an entry with no editor. `mevl lsp --use <api folder>` is a language server for extension programs, which the `mevl` extension starts by itself.
+A test script runs commands, opens and saves files, answers questions, scrolls and moves in views, folds headings, picks detail rows and presses buttons, with fixtures for the programs the extension starts and the files it reads. mide's [`src/ext/trial.mach`](https://github.com/briar-systems/mide/blob/main/src/ext/trial.mach) documents every step. The last line above needs only mevl, and is how the index checks an entry with no editor. `mevl lsp --use <api folder>` is a language server for extension programs, which the `mevl` extension starts by itself.
 
 CI, in `.github/workflows/ci.yml`, runs on a pull request and when started by hand. It takes the releases of mide and mevl that `MIDE_VERSION` and `MEVL_VERSION` name, and checks that the extension loads, that its program checks against the declarations that mide writes, that each sample in `test/` colors as its `.paint` says, that each test does what its `.out` says, and, when there is a `test/unit/all.mevl`, that it runs clean. Move the versions up when the extension takes up what a newer release brings.
 
