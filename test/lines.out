@@ -5,16 +5,16 @@ show template.lines focus
 read words [TODO FIXME]
 start grep -rnIF --exclude-dir=.git -e TODO -e FIXME .
 view template.lines "Lines 3"
-  head ./src/a.txt
->   row "TODO: say why" id ./src/a.txt:3 detail 3
+> head ./src/a.txt id ./src/a.txt
+    row "TODO: say why" id ./src/a.txt:3 detail 3
     row "FIXME this" id ./src/a.txt:9 detail 9
-  head ./b.txt
+  head ./b.txt id ./b.txt
     row "TODO first" id ./b.txt:1 detail 1
 > choose template.lines ./src/a.txt:9
 open ./src/a.txt line 9 focus
 view template.lines "Lines 3"
-  head ./src/a.txt
+  head ./src/a.txt id ./src/a.txt
     row "TODO: say why" id ./src/a.txt:3 detail 3
 >   row "FIXME this" id ./src/a.txt:9 detail 9
-  head ./b.txt
+  head ./b.txt id ./b.txt
     row "TODO first" id ./b.txt:1 detail 1

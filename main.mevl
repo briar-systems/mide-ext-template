@@ -30,7 +30,8 @@ fun found(code: num, out: str, errs: str) do
         end
         if parts[1] != file do
             file = parts[1]
-            rows.push(view.row{id: file + ":1", text: file, head: true})
+            # a heading's id is its file alone, never the id of a line under it
+            rows.push(view.row{id: file, text: file, head: true})
         end
         # a row's id is the file and line choosing it opens
         var place: str = file + ":" + parts[2]
@@ -56,9 +57,14 @@ fun look() do
     process.run(process.spec{run: line, done: found})
 end
 
+# a row's id is file:line, and a heading's its file, opened at its first line
 fun go(id: str) do
     var parts: []str = text.split(id, ":")
-    editor.open(parts[1], parse.num(parts[2]))
+    var line: num = 1
+    if parts.len > 1 do
+        line = parse.num(parts[2])
+    end
+    editor.open(parts[1], line)
 end
 
 fun show() do

@@ -6,7 +6,7 @@ show template.lines focus
 read words [TODO]
 start grep -rnIF --exclude-dir=.git -e TODO .
 view template.lines "Lines 1"
-  head ./a.txt
+  head ./a.txt id ./a.txt
 >   row "TODO one" id ./a.txt:1 detail 1
 > save a.txt
 read words [TODO]
